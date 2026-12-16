@@ -36,17 +36,18 @@ export default function UserNav({ userEmail, userName, avatarUrl, isAdmin }: Use
             {/* Trigger Button */}
             <button
                 onClick={() => setIsOpen(!isOpen)}
-                className="flex items-center gap-3 group focus:outline-none"
+                aria-label="Opciones de la cuenta"
+                aria-expanded={isOpen}
+                className="flex items-center gap-3 group"
             >
                 <div className="text-right hidden sm:block">
-                    <span className="block text-[10px] uppercase font-bold text-muted-foreground tracking-widest group-hover:text-emerald-500 transition-colors">Hola,</span>
-                    <span className="block text-sm font-bold text-white max-w-[150px] truncate">{displayName}</span>
+                    <span className="block text-sm font-bold text-foreground max-w-[150px] truncate">{displayName}</span>
                 </div>
-                <div className="h-10 w-10 rounded-full flex items-center justify-center border border-white/10 shadow-lg group-hover:scale-105 transition-transform relative overflow-hidden bg-gradient-to-br from-primary to-emerald-700">
+                <div className="h-10 w-10 rounded-full flex items-center justify-center border border-border relative overflow-hidden bg-secondary">
                     {avatarUrl ? (
                         <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
                     ) : (
-                        <User className="w-5 h-5 text-black" />
+                        <User className="w-5 h-5 text-brand" />
                     )}
                 </div>
                 <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
@@ -54,39 +55,42 @@ export default function UserNav({ userEmail, userName, avatarUrl, isAdmin }: Use
 
             {/* Dropdown Menu */}
             {isOpen && (
-                <div className="absolute right-0 top-full mt-4 w-64 bg-[#1a1a1a] border border-white/10 rounded-xl shadow-2xl p-2 animate-in slide-in-from-top-2 fade-in duration-200 z-50 overflow-hidden">
+                <div className="absolute right-0 top-full mt-4 w-64 bg-card border border-border rounded-md shadow-sm p-2 z-50 overflow-hidden">
                     {/* Mobile Info (visible in dropdown to reinforce) */}
-                    <div className="px-4 py-3 border-b border-white/5 mb-2">
-                        <span className="block text-xs font-bold text-white uppercase truncate">{userEmail}</span>
-                        <span className="block text-[10px] text-emerald-500 font-bold uppercase tracking-widest mt-0.5">
+                    <div className="px-4 py-3 border-b border-border mb-2">
+                        <span className="block text-xs font-bold text-foreground truncate">{userEmail}</span>
+                        <span className="block text-xs text-brand font-semibold mt-0.5">
                             {isAdmin ? 'Administrador' : 'Miembro'}
                         </span>
                     </div>
 
                     <div className="space-y-1">
+                        <Link href="/account/contact" className="block rounded-md px-4 py-2.5 text-sm font-semibold hover:bg-secondary" onClick={() => setIsOpen(false)}>
+                            Nombre y teléfono
+                        </Link>
                         <Link
                             href="/dashboard"
-                            className="flex items-center gap-3 px-4 py-2.5 hover:bg-white/5 rounded-lg text-sm font-bold text-gray-300 hover:text-white transition-colors"
+                            className="flex items-center gap-3 px-4 py-2.5 hover:bg-secondary rounded-md text-sm font-semibold text-foreground"
                             onClick={() => setIsOpen(false)}
                         >
-                            <LayoutDashboard className="w-4 h-4 text-emerald-500" />
-                            Mi Dashboard
+                            <LayoutDashboard className="w-4 h-4 text-brand" />
+                            Mis reservas
                         </Link>
 
                         {isAdmin && (
                             <Link
                                 href="/admin"
-                                className="flex items-center gap-3 px-4 py-2.5 hover:bg-white/5 rounded-lg text-sm font-bold text-gray-300 hover:text-white transition-colors"
+                                className="flex items-center gap-3 px-4 py-2.5 hover:bg-secondary rounded-md text-sm font-semibold text-foreground"
                                 onClick={() => setIsOpen(false)}
                             >
-                                <LayoutDashboard className="w-4 h-4 text-amber-500" />
-                                Panel Admin
+                                <LayoutDashboard className="w-4 h-4 text-brand" />
+                                Administración
                             </Link>
                         )}
 
                         {/* Sign Out Action */}
                         <form action={signout}>
-                            <button className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-red-500/10 rounded-lg text-sm font-bold text-gray-300 hover:text-red-500 transition-colors text-left">
+                            <button className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-danger/10 rounded-md text-sm font-semibold text-danger text-left">
                                 <LogOut className="w-4 h-4" />
                                 Cerrar Sesión
                             </button>

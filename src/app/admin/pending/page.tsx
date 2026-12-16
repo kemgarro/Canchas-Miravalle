@@ -1,19 +1,19 @@
 import { getPendingReservations } from '../actions';
 import PendingReservationsTable from '@/components/admin/PendingReservationsTable';
-import { Clock } from 'lucide-react';
+import getBookingConfig from '@/lib/booking-config';
+import DemoAdmin from '@/components/demo/DemoReservations';
 
 export default async function AdminPendingPage() {
+    if (!getBookingConfig()) return <DemoAdmin view="pending" />;
+
     const data = await getPendingReservations();
 
     return (
         <div className="space-y-8 animate-in fade-in duration-500">
             <div>
-                <h1 className="text-3xl font-black text-white uppercase tracking-tighter italic flex items-center gap-3">
-                    <Clock className="w-8 h-8 text-amber-500" />
-                    Reservas <span className="text-amber-500">Pendientes</span>
-                </h1>
-                <p className="text-muted-foreground mt-1 text-sm font-medium">
-                    Requieren revisión manual o confirmación de pago.
+                <h1 className="miravalle-display text-4xl">Pendientes</h1>
+                <p className="mt-3 text-sm text-muted-foreground">
+                    Revisá las solicitudes antes de confirmarlas o rechazarlas. Verificá el pago antes de habilitar el ingreso a la cancha.
                 </p>
             </div>
 

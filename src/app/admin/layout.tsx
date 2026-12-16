@@ -1,8 +1,12 @@
 import { createClient } from '@/lib/supabase';
 import { redirect } from 'next/navigation';
-import AdminSidebar from '@/components/admin/AdminSidebar';
+import getBookingConfig from '@/lib/booking-config';
+import AdminShell from '@/components/layout/AdminShell';
+import Link from 'next/link';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+    if (!getBookingConfig()) return <AdminShell isDemo>{children}</AdminShell>;
+
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
@@ -20,32 +24,20 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
     if (!profile || profile.role !== 'ADMIN') {
         return (
-            <div className="min-h-screen bg-black flex flex-col items-center justify-center p-4 text-center">
-                <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mb-6 ring-1 ring-red-500/30">
-                    <span className="font-bold text-red-500 text-2xl">!</span>
-                </div>
-                <h1 className="text-3xl font-black text-white uppercase tracking-tighter mb-2">Acceso Denegado</h1>
+            <main className="mx-auto flex min-h-screen flex-col items-center justify-center px-5 pb-20 text-center">
+                <h1 className="miravalle-display mb-3 text-3xl">Acceso denegado</h1>
                 <p className="text-muted-foreground max-w-md mb-8">
-                    Esta área es exclusiva para administradores. Si crees que esto es un error, contacta a soporte.
+                    Esta área es exclusiva para la administración del colegio.
                 </p>
-                <a
+                <Link
                     href="/dashboard"
-                    className="px-8 py-3 bg-white text-black font-bold uppercase tracking-widest rounded-full hover:bg-gray-200 transition-colors"
+                    className="rounded-md bg-primary px-5 py-3 font-bold text-primary-foreground"
                 >
-                    Volver al Dashboard
-                </a>
-            </div>
+                    Volver a mis reservas
+                </Link>
+            </main>
         );
     }
 
-    return (
-        <div className="min-h-screen bg-[#020617] text-foreground font-sans selection:bg-emerald-500/30">
-            <AdminSidebar userEmail={user.email!} />
-            <div className="lg:pl-64 pt-16 lg:pt-0 transition-all duration-300">
-                <main className="p-4 md:p-8 max-w-7xl mx-auto min-h-screen">
-                    {children}
-                </main>
-            </div>
-        </div>
-    );
+    return <AdminShell isDemo={false}>{children}</AdminShell>;
 }

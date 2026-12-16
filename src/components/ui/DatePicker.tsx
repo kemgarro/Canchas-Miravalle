@@ -1,9 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { getVenueDateString } from '@/lib/time';
-import { TZ_VENUE } from '@/lib/constants';
 
 type DatePickerProps = {
     selectedDate: string; // YYYY-MM-DD
@@ -11,14 +10,9 @@ type DatePickerProps = {
 };
 
 export default function DatePicker({ selectedDate, onChange }: DatePickerProps) {
-    const [currentMonth, setCurrentMonth] = useState(new Date());
-
-    useEffect(() => {
-        if (selectedDate) {
-            // Safe parse for display
-            setCurrentMonth(new Date(`${selectedDate}T12:00:00`));
-        }
-    }, [selectedDate]);
+    const [browsedMonth, setBrowsedMonth] = useState<Date | null>(null);
+    const todayStr = getVenueDateString();
+    const currentMonth = browsedMonth ?? new Date(`${selectedDate || todayStr}T12:00:00`);
 
     const daysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate();
     const startDayOfMonth = (year: number, month: number) => new Date(year, month, 1).getDay();
@@ -27,9 +21,6 @@ export default function DatePicker({ selectedDate, onChange }: DatePickerProps) 
     const month = currentMonth.getMonth();
     const days = daysInMonth(year, month);
     const startDay = startDayOfMonth(year, month);
-
-    // Use Venue Timezone for "Today"
-    const todayStr = getVenueDateString();
 
     // Localized Month Names
     const monthNames = [
@@ -46,19 +37,19 @@ export default function DatePicker({ selectedDate, onChange }: DatePickerProps) 
         onChange(newDateStr);
     };
 
-    const nextMonth = () => setCurrentMonth(new Date(year, month + 1, 1));
-    const prevMonth = () => setCurrentMonth(new Date(year, month - 1, 1));
+    const nextMonth = () => setBrowsedMonth(new Date(year, month + 1, 1));
+    const prevMonth = () => setBrowsedMonth(new Date(year, month - 1, 1));
 
     return (
         <div className="bg-card border border-border p-4 rounded-xl select-none shadow-sm">
             <div className="flex justify-between items-center mb-4">
-                <button onClick={prevMonth} className="p-2 hover:bg-secondary rounded-full text-muted-foreground hover:text-foreground transition-colors">
+                    <button aria-label="Mes anterior" onClick={prevMonth} className="p-2 hover:bg-secondary rounded-full text-muted-foreground hover:text-foreground transition-colors">
                     <ChevronLeft className="w-5 h-5" />
                 </button>
                 <span className="font-bold text-foreground text-lg tracking-tight">
                     {monthNames[month]} {year}
                 </span>
-                <button onClick={nextMonth} className="p-2 hover:bg-secondary rounded-full text-muted-foreground hover:text-foreground transition-colors">
+                <button aria-label="Mes siguiente" onClick={nextMonth} className="p-2 hover:bg-secondary rounded-full text-muted-foreground hover:text-foreground transition-colors">
                     <ChevronRight className="w-5 h-5" />
                 </button>
             </div>
@@ -86,8 +77,10 @@ export default function DatePicker({ selectedDate, onChange }: DatePickerProps) 
                             key={day}
                             onClick={() => handleDateClick(day)}
                             disabled={isPast}
+                            aria-pressed={isSelected}
+                            aria-label={`${day} de ${monthNames[month].toLowerCase()} de ${year}`}
                             className={`
-                                h-10 w-10 flex items-center justify-center rounded-xl transition-all font-medium text-sm
+                                h-10 w-full max-w-12 justify-self-center flex items-center justify-center rounded-lg transition-colors font-medium text-sm
                                 ${isSelected
                                     ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/20 scale-105 font-bold'
                                     : isPast

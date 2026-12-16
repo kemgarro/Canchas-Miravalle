@@ -1,77 +1,31 @@
-'use client';
-
-import { ArrowLeft, X } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { ArrowLeft } from 'lucide-react';
 
-interface ReservationLayoutProps {
-    children: React.ReactNode;
-    title: string;
-    subtitle?: string;
-    showBack?: boolean;
-    onBack?: () => void;
-}
-
-export default function ReservationLayout({
-    children,
-    title,
-    subtitle,
-    showBack = true,
-    onBack
-}: ReservationLayoutProps) {
-    const router = useRouter();
-
-    const handleBack = () => {
-        if (onBack) {
-            onBack();
-        } else {
-            router.back();
-        }
-    };
-
+export default function ReservationLayout({ children, isDemo }: { children: React.ReactNode; isDemo: boolean }) {
     return (
-        <div className="min-h-screen relative flex flex-col font-sans">
-            {/* Background Layer */}
-            <div className="fixed inset-0 -z-10 bg-black">
-                <img
-                    src="/bg-field-dark.png"
-                    alt="Background"
-                    className="w-full h-full object-cover opacity-80"
-                />
-            </div>
-
-            {/* Header */}
-            <header className="sticky top-0 z-50 bg-black/50 backdrop-blur-md border-b border-white/5 px-6 py-4 flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                    {showBack && (
-                        <button
-                            onClick={handleBack}
-                            className="p-2 rounded-full hover:bg-white/10 transition-colors text-muted-foreground hover:text-white"
-                        >
-                            <ArrowLeft className="w-6 h-6" />
-                        </button>
-                    )}
-                    <div>
-                        <h1 className="text-xl font-bold text-white leading-none tracking-tight">{title}</h1>
-                        {subtitle && <p className="text-sm text-muted-foreground font-medium">{subtitle}</p>}
-                    </div>
+        <div className="min-h-screen bg-background text-foreground">
+            <header className="border-b border-border bg-background">
+                <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-4 px-5 py-4">
+                    <Link href="/" className="text-lg font-extrabold tracking-tight uppercase">
+                        Canchas <span className="text-brand">Miravalle</span>
+                    </Link>
+                    <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold hover:underline">
+                        <ArrowLeft size={16} aria-hidden="true" /> Volver al inicio
+                    </Link>
                 </div>
-
-                <Link
-                    href="/"
-                    className="flex items-center gap-2 px-4 py-2 rounded-full hover:bg-white/5 text-sm font-medium text-muted-foreground hover:text-white transition-colors border border-transparent hover:border-white/10"
-                    title="Volver al Inicio"
-                >
-                    <span className="hidden sm:inline">Volver al Inicio</span>
-                    <X className="w-5 h-5" />
-                </Link>
             </header>
-
-            {/* Main Content */}
-            <main className="flex-1 w-full max-w-3xl mx-auto p-4 md:p-8 space-y-6 pb-24">
+            <main className="mx-auto max-w-3xl space-y-6 px-5 pt-9 pb-24 sm:pt-12">
+                <div>
+                    <p className="text-sm font-bold text-muted-foreground">Cartago, Costa Rica</p>
+                    <h1 className="miravalle-display mt-2 text-4xl sm:text-5xl">Reservá una cancha</h1>
+                </div>
+                {isDemo && (
+                    <p className="text-xs leading-relaxed text-note">
+                        Calendario de demostración. Canchas, horarios y tarifa de prueba. No genera reservas reales ni cobra.
+                    </p>
+                )}
                 {children}
             </main>
-
         </div>
     );
 }

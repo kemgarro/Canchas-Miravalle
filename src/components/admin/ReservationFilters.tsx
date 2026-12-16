@@ -33,26 +33,26 @@ export default function ReservationFilters() {
     };
 
     return (
-        <div className="flex flex-col md:flex-row gap-4 mb-8 p-4 bg-white/5 border border-white/5 rounded-2xl">
+        <div className="flex flex-col md:flex-row gap-4 mb-8 p-4 bg-card border border-border rounded-md">
             {/* Search */}
             <form onSubmit={handleSearch} className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <input
                     type="text"
                     placeholder="Buscar ID de reserva..."
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-xl py-2 pl-10 pr-4 text-sm text-white placeholder:text-gray-600 focus:outline-none focus:border-emerald-500/50"
+                    className="w-full bg-background border border-input rounded-md py-2 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground"
                 />
             </form>
 
             {/* Filter Status */}
             <div className="flex items-center gap-2">
-                <Filter className="w-4 h-4 text-gray-500" />
+                <Filter className="w-4 h-4 text-muted-foreground" />
                 <select
                     value={status}
                     onChange={(e) => handleFilterChange(e.target.value)}
-                    className="bg-[#0a0a0a] border border-white/10 rounded-xl py-2 px-4 text-sm text-white focus:outline-none focus:border-emerald-500/50"
+                    className="bg-background border border-input rounded-md py-2 px-4 text-sm text-foreground"
                 >
                     <option value="ALL">Todos los Estados</option>
                     <option value="CONFIRMED">Confirmadas</option>

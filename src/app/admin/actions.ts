@@ -2,6 +2,18 @@
 
 import { createClient, createAdminClient } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
+import { dayBoundsUtc, getVenueDateString } from '@/lib/time';
+
+async function withProfiles<T extends { user_id: string }>(
+    supabase: ReturnType<typeof createAdminClient>,
+    reservations: T[],
+) {
+    if (!reservations.length) return [];
+    const userIds = [...new Set(reservations.map(reservation => reservation.user_id))];
+    const { data: profiles } = await supabase.from('profiles').select('id, full_name, email, phone').in('id', userIds);
+    const byId = new Map(profiles?.map(profile => [profile.id, profile]));
+    return reservations.map(reservation => ({ ...reservation, profiles: byId.get(reservation.user_id) }));
+}
 
 // Helper: Ensure Admin Access (Security Check)
 async function requireAdmin() {
@@ -64,7 +76,7 @@ export async function getAdminStats() {
             systemStatus = 'FALLBACK_AUTH';
         }
 
-        const todayStr = new Date().toISOString().split('T')[0];
+        const { startUtc, endUtc } = dayBoundsUtc(getVenueDateString());
 
         if (systemStatus === 'SECURE') {
             await checkAndExpireReservations(supabase);
@@ -74,8 +86,8 @@ export async function getAdminStats() {
         const { count: todayCount } = await supabase
             .from('reservations')
             .select('*', { count: 'exact', head: true })
-            .gte('start_time', `${todayStr}T00:00:00`)
-            .lt('start_time', `${todayStr}T23:59:59`)
+            .gte('start_time', startUtc)
+            .lt('start_time', endUtc)
             .neq('status', 'CANCELLED');
 
         // 2. Pending Count
@@ -97,13 +109,9 @@ export async function getAdminStats() {
         // ALWAYS try to fetch profiles. If fallback client fails RLS, so be it, but don't preemptively block it.
         const { data: upcomingToday } = await supabase
             .from('reservations')
-            .select(`
-                id, start_time, end_time, status, type, total_amount, 
-                reservation_resources(resources(name)), 
-                profiles(full_name, email)
-            `)
+            .select('id, user_id, start_time, end_time, status')
             .gte('start_time', new Date().toISOString())
-            .lt('start_time', `${todayStr}T23:59:59`)
+            .lt('start_time', endUtc)
             .neq('status', 'CANCELLED')
             .order('start_time', { ascending: true })
             .limit(8);
@@ -112,7 +120,7 @@ export async function getAdminStats() {
             todayCount: todayCount || 0,
             pendingCount: pendingCount || 0,
             confirmedWeek: confirmedWeek || 0,
-            upcomingToday: upcomingToday || [],
+            upcomingToday: await withProfiles(supabase, upcomingToday ?? []),
             systemStatus // Returning this to display in UI for debugging
         };
     } catch (e) {
@@ -146,16 +154,9 @@ export async function getAdminReservations(statusFilter?: string, query?: string
     const from = (page - 1) * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
 
-    // ALWAYS include profiles in the query string
-    const selectString = `
-        *,
-        reservation_resources(resources(name)),
-        profiles(full_name, email)
-    `;
-
     let dbQuery = supabase
         .from('reservations')
-        .select(selectString, { count: 'exact' })
+        .select('*, reservation_resources(resources(name))', { count: 'exact' })
         .order('start_time', { ascending: false })
         .range(from, to);
 
@@ -172,21 +173,10 @@ export async function getAdminReservations(statusFilter?: string, query?: string
     if (error) {
         console.error('getAdminReservations Fetch Error:', error);
 
-        // Retry logic: If fetch failed (likely RLS on profiles with normal client), try forcing WITHOUT profiles
-        // This ensures we at least show the reservations
-        if (!usingAdminClient) {
-            console.log('Retrying without profiles due to RLS error...');
-            const { data: retryData, count: retryCount } = await authSession.supabase
-                .from('reservations')
-                .select('*, reservation_resources(resources(name))', { count: 'exact' })
-                .order('start_time', { ascending: false })
-                .range(from, to);
-            return { data: retryData || [], count: retryCount || 0 };
-        }
         return { data: [], count: 0 };
     }
 
-    return { data: data || [], count: count || 0 };
+    return { data: await withProfiles(supabase, data ?? []), count: count || 0 };
 }
 
 export async function getPendingReservations() {
@@ -209,47 +199,32 @@ export async function getPendingReservations() {
         await checkAndExpireReservations(supabase);
     }
 
-    // Always ask for profiles initially
-    const selectString = `
-        *,
-        reservation_resources(resources(name)),
-        profiles(full_name, email)
-    `;
-
     const { data, error } = await supabase
         .from('reservations')
-        .select(selectString)
+        .select('*, reservation_resources(resources(name))')
         .in('status', ['HOLD', 'PAYMENT_PENDING'])
         .order('start_time', { ascending: true });
 
     if (error) {
         console.error('getPendingReservations Error:', error);
-        // Fallback retry without profiles
-        const { data: retryData } = await authSession.supabase
-            .from('reservations')
-            .select(`*, reservation_resources(resources(name))`)
-            .in('status', ['HOLD', 'PAYMENT_PENDING'])
-            .order('start_time', { ascending: true });
-        return retryData || [];
+        return [];
     }
-    return data || [];
+    return withProfiles(supabase, data ?? []);
 }
 
 export async function approveReservation(id: string) {
     await requireAdmin();
     const supabase = createAdminClient();
-
-    let { error } = await supabase
+    const now = new Date().toISOString();
+    const { data, error } = await supabase
         .from('reservations')
         .update({ status: 'CONFIRMED' })
-        .eq('id', id);
-
-    if (error) {
-        console.warn('Admin update failed, trying as user...', error);
-        const auth = await requireAdmin();
-        const res = await auth.supabase.from('reservations').update({ status: 'CONFIRMED' }).eq('id', id);
-        if (res.error) throw new Error(res.error.message);
-    }
+        .eq('id', id)
+        .gt('start_time', now)
+        .or(`status.eq.PAYMENT_PENDING,and(status.eq.HOLD,hold_expires_at.gt.${now})`)
+        .select('id')
+        .maybeSingle();
+    if (error || !data) throw new Error('La solicitud ya no está pendiente o el turno pasó.');
 
     revalidatePath('/admin', 'layout');
     return { success: true };

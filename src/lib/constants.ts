@@ -1,2 +1,2 @@
-export const HOLD_DURATION_MINUTES = 10;
-export const TZ_VENUE = "America/Panama";
+export const TZ_VENUE = "America/Costa_Rica";
+export const VENUE_OFFSET = '-06:00';

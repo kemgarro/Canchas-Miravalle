@@ -1,165 +1,60 @@
 import { NextResponse } from 'next/server';
 import { createClient, createAdminClient } from '@/lib/supabase';
-import { checkAvailability } from '@/lib/availability';
 import { dayBoundsUtc, toUtcRangeFromLocal } from '@/lib/time';
+import getBookingConfig from '@/lib/booking-config';
+import { hourLabel } from '@/lib/court-schedule';
 
-// GET /api/availability
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
+    if (!getBookingConfig()) return NextResponse.json({ error: 'La agenda real no está habilitada.' }, { status: 503 });
+    const { data: { user } } = await (await createClient()).auth.getUser();
+    if (!user) return NextResponse.json({ error: 'Iniciá sesión para consultar la agenda.' }, { status: 401 });
+
+    const params = new URL(request.url).searchParams;
+    const date = params.get('date') ?? '';
+    const court = params.get('court');
+    let bounds;
     try {
-        const supabase = await createClient();
-        const adminSupabase = createAdminClient(); // Bypass RLS for availability check
-
-        const { searchParams } = new URL(request.url);
-        const dateStr = searchParams.get('date');
-
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError || !user) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
-
-        if (!dateStr) {
-            return NextResponse.json({ error: 'Date is required' }, { status: 400 });
-        }
-
-        // ... comments ...
-
-        // Query reservations for that day directly using UTC Bounds
-        const { startUtc, endUtc } = dayBoundsUtc(dateStr);
-
-        // Use adminSupabase for fetching reservations to see ALL of them
-        // Overlap logic: start < rangeEnd AND end > rangeStart
-        const { data: dayReservations, error } = await adminSupabase
-            .from('reservations')
-            .select(`
-            id, start_time, end_time, status, hold_expires_at,
-            reservation_resources(resource_id, quantity)
-        `)
-            .in('status', ['HOLD', 'PAYMENT_PENDING', 'CONFIRMED'])
-            .lt('start_time', endUtc)
-            .gt('end_time', startUtc);
-
-        if (error) {
-            console.error('DB Error fetching reservations:', error);
-            return NextResponse.json({ error: 'DB Error' }, { status: 500 });
-        }
-
-        // Fetch Resources (using admin just to be safe/consistent, though public read is likely enabled)
-        const { data: resources } = await adminSupabase.from('resources').select('id, name, type, capacity');
-        if (!resources) throw new Error("No resources found");
-
-        // Build the response structure (Resources list with their schedule)
-        // To do this fully, we'd need to compute "slots".
-        // For MVP, letting the frontend compute slots from the "busy ranges" is sometimes easier,
-        // but the API contract says backend returns slots.
-
-        // Let's implement a simplified "busy ranges" return which is easier to consume if FS is smart,
-        // or generate slots if we have defined durations.
-        // API Contract: "slots": [{"start":..., "status": "AVAILABLE" | "BUSY"}]
-
-        // Let's stick to returning "raw availability data" (resources + busy ranges) for now 
-        // to allow Frontend flexibility in rendering the grid, OR strictly follow contract.
-        // Contract example:
-        // { "resources": [ { "resource_id": "field_a", "slots": [...] } ] }
-
-        // Generate Slots from 8:00 to 23:00 (15 slots)
-        const startHour = 8;
-        const endHour = 23;
-
-        const resultResources = resources.map(res => {
-            // Strictly filter reservations for this specific resource
-            const resReservations = dayReservations.filter(r => {
-                const rResources = r.reservation_resources;
-                if (!Array.isArray(rResources)) return false;
-                return rResources.some((rr: any) => String(rr.resource_id) === String(res.id));
-            });
-
-            // Iterate hours
-            const slots = [];
-            for (let h = startHour; h < endHour; h++) {
-                const timeLabel = `${h.toString().padStart(2, '0')}:00`;
-
-                // Construct UTC Slot Range
-                const slotRange = toUtcRangeFromLocal(dateStr, h, 1);
-                const slotStartVal = new Date(slotRange.startUtc).getTime();
-                const slotEndVal = new Date(slotRange.endUtc).getTime();
-
-                if (isNaN(slotStartVal) || isNaN(slotEndVal)) {
-                    slots.push({ time: timeLabel, status: 'AVAILABLE', detail: 'Invalid Date' });
-                    continue;
-                }
-
-                // Calculate Status
-                let isBooked = false;
-                let blockingStatusDetails: string | null = null;
-
-                for (const r of resReservations) {
-                    const rStart = new Date(r.start_time).getTime();
-                    const rEnd = new Date(r.end_time).getTime();
-
-                    if (isNaN(rStart) || isNaN(rEnd)) continue;
-
-                    // Strict Overlap Check
-                    const overlap = (Math.max(rStart, slotStartVal) < Math.min(rEnd, slotEndVal));
-                    if (!overlap) continue;
-
-                    // Validate Status Validity
-                    let isValid = false;
-                    if (r.status === 'CONFIRMED' || r.status === 'PAYMENT_PENDING') {
-                        isValid = true;
-                    } else if (r.status === 'HOLD') {
-                        if (r.hold_expires_at) {
-                            const expires = new Date(r.hold_expires_at).getTime();
-                            if (expires > new Date().getTime()) isValid = true;
-                        }
-                    }
-
-                    if (isValid) {
-                        isBooked = true;
-                        // Prioritize confirmed status for UI
-                        if (!blockingStatusDetails || r.status === 'CONFIRMED') {
-                            blockingStatusDetails = r.status;
-                        }
-                    }
-                }
-
-                // Determine Final Status
-                let status = 'AVAILABLE';
-                if (isBooked) {
-                    if (blockingStatusDetails === 'CONFIRMED') status = 'CONFIRMED';
-                    else if (blockingStatusDetails === 'PAYMENT_PENDING') status = 'HOLD'; // Display pending as hold/busy
-                    else status = 'HOLD';
-                }
-
-                slots.push({
-                    time: timeLabel,
-                    status: status,
-                    detail: status !== 'AVAILABLE' ? blockingStatusDetails : undefined
-                });
-            }
-
-            return {
-                resource_id: res.id,
-                name: res.name,
-                type: res.type,
-                capacity: res.capacity,
-                slots: slots
-            };
-        });
-
-        // Add Cache-Control header to prevent stale UI
-        return NextResponse.json({
-            date: dateStr,
-            resources: resultResources
-        }, {
-            headers: {
-                'Cache-Control': 'no-store, max-age=0'
-            }
-        });
-
-    } catch (err: any) {
-        console.error('CRITICAL AVAILABILITY ERROR:', err);
-        return NextResponse.json({ error: 'Internal Error', details: err.message }, { status: 500 });
+        bounds = dayBoundsUtc(date);
+    } catch {
+        return NextResponse.json({ error: 'La fecha no es válida.' }, { status: 400 });
     }
+
+    const admin = createAdminClient();
+    const openingQuery = admin.from('court_open_hours').select('resource_id, hour').eq('local_date', date).order('hour');
+    const loansQuery = admin.from('reservations')
+        .select('start_time, end_time, status, hold_expires_at, reservation_resources!inner(resource_id)')
+        .in('status', ['HOLD', 'PAYMENT_PENDING', 'CONFIRMED'])
+        .lt('start_time', bounds.endUtc).gt('end_time', bounds.startUtc);
+    const courtsQuery = admin.from('resources').select('id, name, type, capacity').eq('type', 'FIELD').order('name');
+
+    const [openings, loans, courts] = await Promise.all([
+        court ? openingQuery.eq('resource_id', court) : openingQuery,
+        court ? loansQuery.eq('reservation_resources.resource_id', court) : loansQuery,
+        court ? courtsQuery.eq('id', court) : courtsQuery,
+    ]);
+    if (openings.error || loans.error || courts.error) {
+        console.error('Error al cargar disponibilidad:', openings.error ?? loans.error ?? courts.error);
+        return NextResponse.json({ error: 'No se pudo consultar la agenda.' }, { status: 500 });
+    }
+
+    const now = Date.now();
+    const bookings = loans.data.filter(booking => booking.status !== 'HOLD' || Date.parse(booking.hold_expires_at ?? '') > now);
+    const resources = courts.data.map(resource => ({
+        resource_id: resource.id, name: resource.name, type: resource.type, capacity: resource.capacity,
+        slots: openings.data.filter(slot => slot.resource_id === resource.id).map(({ hour }) => {
+            const { startUtc, endUtc } = toUtcRangeFromLocal(date, hour, 1);
+            const overlapping = bookings.filter(booking => booking.start_time && booking.end_time &&
+                Date.parse(booking.start_time) < Date.parse(endUtc) && Date.parse(booking.end_time) > Date.parse(startUtc) &&
+                booking.reservation_resources.some(link => link.resource_id === resource.id));
+            const status = overlapping.some(booking => booking.status === 'CONFIRMED') ? 'CONFIRMED' : overlapping.length ? 'HOLD' : 'AVAILABLE';
+            return { hour, time: hourLabel(hour), status };
+        }),
+    }));
+    if (court && !resources.length) return NextResponse.json({ error: 'No se encontró la cancha.' }, { status: 404 });
+
+    return NextResponse.json(court ? { date, slots: resources[0].slots } : { date, resources }, {
+        headers: { 'Cache-Control': 'no-store' },
+    });
 }

@@ -1,52 +1,25 @@
-# Sport Parking - Reservation System (MVP)
+# Canchas Miravalle
 
-A Next.js 14 Web Application for managing reservation of soccer fields and event spaces. Features a modern Glassmorphism UI, real-time availability checks, and secure payment integration flows.
+Propuesta de agenda de alquiler de canchas para el Colegio Miravalle, en Cartago. La aplicación usa Next.js, Tailwind CSS y Supabase.
 
-## Tech Stack
+## Demostración
 
-- **Framework**: Next.js 14 (App Router)
-- **Database**: Supabase (PostgreSQL)
-- **Styling**: TailwindCSS 4, Custom CSS (Glassmorphism)
-- **Auth**: Supabase Auth (SSR)
-- **Payments**: Yappy Integration (Structure ready)
+```bash
+npm ci
+npm run dev
+```
 
-## Comparison with other solutions
-This project prioritizes UX with a clean, step-by-step reservation flow and strict backend validation for hourly blocks.
+Abrí [http://localhost:3000](http://localhost:3000). En **Administración demo → Calendario**, elegí una fecha, una cancha y un rango para habilitarlo. El calendario empieza vacío; sin horarios habilitados, no hay turnos para reservar.
 
-## Setup Instructions
+En **Probar el calendario**, iniciá sesión con la cuenta de prueba y reservá de 1 a 5 horas consecutivas en una cancha sintética, de fútbol sala o de baloncesto. La tarifa de prueba es ₡22.000 por hora. **Mis reservas** y **Administración demo** permiten revisar solicitudes, bloqueos y pagos simulados. Los datos se guardan solo en el navegador.
 
-1.  **Clone the repository**:
-    ```bash
-    git clone https://github.com/your-username/sport-parking.git
-    cd sport-parking
-    ```
+La [propuesta para la Dirección](public/propuesta-canchas-miravalle.pdf) está lista para compartir.
 
-2.  **Install Dependencies**:
-    ```bash
-    npm install
-    ```
+## Preparar un piloto con datos reales
 
-3.  **Environment Variables**:
-    Copy the example file and fill in your Supabase details.
-    ```bash
-    cp .env.example .env.local
-    ```
-    Populate `.env.local` with your `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, etc.
+1. Usá un proyecto Supabase separado para Miravalle. Prepará el esquema y las políticas del repositorio, aplicá [`miravalle_open_hours_migration.sql`](miravalle_open_hours_migration.sql) y cargá exclusivamente las canchas autorizadas como recursos `FIELD` con nombres distintos. Los datos de ejemplo de Sport Parking no corresponden al colegio.
+2. Configurá `.env.local` con los valores de `.env.example`. Fijá la tarifa aprobada en `MIRAVALLE_HOURLY_RATE_CRC` y activá las solicitudes con `MIRAVALLE_LIVE_BOOKING=true`. Para los enlaces de confirmación y recuperación, configurá `NEXT_PUBLIC_SITE_URL` y los destinos aceptados en Supabase Auth. Volvé a iniciar el servidor o recompilá después de cambiar la configuración.
+3. Verificá el registro, el calendario y el panel con cuentas de prueba. El nombre y el teléfono son obligatorios para reservar, incluidos los perfiles creados antes de la migración o mediante Google. La gente sigue iniciando sesión con correo y contraseña o Google, si está habilitado.
+4. En **Administración → Calendario** se publican horarios por fecha y cancha y se registran bloqueos escolares. En **Pendientes** se aprueban o rechazan las solicitudes. Los pagos se coordinan fuera del sistema; el 8450-0555 es para enviar comprobantes. El colegio debe confirmar el número de destino de SINPE.
 
-4.  **Database Setup**:
-    Run the SQL scripts provided in `supabase_schema.sql` (if available) in your Supabase SQL Editor to create the necessary tables (`reservations`, `resources`, etc.) and Security Policies (RLS).
-
-5.  **Run Locally**:
-    ```bash
-    npm run dev
-    ```
-    Open [http://localhost:3000](http://localhost:3000).
-
-## Security Note
-
-This repository does **NOT** contain real production keys or payment secrets.
-- Payment flows use mock URLs or placeholder logic.
-- Admin capabilities require a Service Role key which must be kept secret in your local environment.
-
-## License
-MIT
+Antes de abrir reservas al público, validá las pautas de `src/lib/miravalle.ts` con la Dirección y probá solicitudes, retiros de horarios y bloqueos en el proyecto Supabase del colegio.

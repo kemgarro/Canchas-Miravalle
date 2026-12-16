@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase';
+import { dayBoundsUtc } from '@/lib/time';
 
 // GET /api/admin/reservations
 export async function GET(request: Request) {
@@ -22,10 +23,12 @@ export async function GET(request: Request) {
     let query = supabase.from('reservations').select('*, reservation_resources(*), profiles(email)');
 
     if (date) {
-        const startOfDay = `${date}T00:00:00`;
-        const endOfDay = `${date}T23:59:59`;
-        // Overlap or Start within day? Usually list by start time for admin day view.
-        query = query.gte('start_time', startOfDay).lte('start_time', endOfDay);
+        try {
+            const { startUtc, endUtc } = dayBoundsUtc(date);
+            query = query.gte('start_time', startUtc).lt('start_time', endUtc);
+        } catch {
+            return NextResponse.json({ error: 'La fecha no es válida.' }, { status: 400 });
+        }
     }
 
     query = query.order('start_time', { ascending: true });

@@ -42,7 +42,7 @@ export default function AdminSidebar({ userEmail }: { userEmail: string }) {
             {/* Mobile Header Toggle */}
             <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-[#0a0a0a] border-b border-white/5 flex items-center justify-between px-4 z-50">
                 <span className="text-lg font-bold tracking-tighter uppercase text-white">
-                    Sport<span className="text-emerald-500">Admin</span>
+                    Miravalle <span className="text-primary">Admin</span>
                 </span>
                 <button
                     onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -69,7 +69,7 @@ export default function AdminSidebar({ userEmail }: { userEmail: string }) {
                 {/* Logo Area (Hidden on mobile since we have the header) */}
                 <div className="h-20 hidden lg:flex items-center px-8 border-b border-white/5">
                     <span className="text-xl font-bold tracking-tighter uppercase text-white">
-                        Sport<span className="text-emerald-500">Admin</span>
+                        Miravalle <span className="text-primary">Admin</span>
                     </span>
                 </div>
 
